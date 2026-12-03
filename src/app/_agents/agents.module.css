@@ -1,0 +1,251 @@
+/* Merchant agent activity page. Chart colours: the dataviz reference palette's validated blue
+   (series-1), light #257de0 and dark #338ced; text stays in the page's text tokens. */
+.root {
+  --viz-series: #257de0;
+  --viz-track: #eef2f6;
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted);
+  --viz-rule: #dde6ee;
+  --viz-card: #ffffff;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  font-family: var(--font-body);
+  color: var(--viz-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .root {
+    --viz-series: #338ced;
+    --viz-track: #222831;
+    --viz-rule: #2b323c;
+    --viz-card: #131313;
+  }
+}
+
+:root[data-theme="dark"] .root {
+  --viz-series: #338ced;
+  --viz-track: #222831;
+  --viz-rule: #2b323c;
+  --viz-card: #131313;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.sub {
+  margin: 4px 0 0;
+  color: var(--viz-muted);
+  font-size: 0.9rem;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.range {
+  display: inline-flex;
+  border: 1px solid var(--viz-rule);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.range a {
+  padding: 4px 10px;
+  color: var(--viz-text);
+  text-decoration: none;
+}
+
+.range a[aria-current="page"] {
+  background: var(--viz-track);
+  font-weight: 600;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--viz-muted);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--viz-series);
+}
+
+.paused .dot {
+  background: var(--viz-muted);
+}
+
+.banner {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--banner-border);
+  border-radius: 6px;
+  background: var(--banner-bg);
+  color: var(--banner-fg);
+  font-size: 0.9rem;
+}
+
+.section {
+  margin-top: 32px;
+}
+
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--viz-muted);
+  font-size: 0.85rem;
+}
+
+/* Funnel: one horizontal bar per step, direct-labelled; the track is the recessive 100%. */
+.funnel {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 7rem 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.track {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--viz-track);
+}
+
+.bar {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--viz-series);
+}
+
+.bar[data-empty] {
+  min-width: 0;
+}
+
+.value {
+  min-width: 9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.value strong {
+  margin-right: 6px;
+}
+
+.conversion {
+  color: var(--viz-muted);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--viz-rule);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--viz-muted);
+  font-weight: 500;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  color: var(--viz-muted);
+}
+
+.unlock {
+  max-width: 26rem;
+  margin: 15vh auto 0;
+  padding: 0 16px;
+  font-family: var(--font-body);
+}
+
+.unlock form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.unlock input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--viz-rule, #888);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.unlock button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--background);
+  cursor: pointer;
+}
+
+.error {
+  color: var(--banner-border);
+}
+
+@media (max-width: 560px) {
+  .step {
+    grid-template-columns: 5.5rem 1fr;
+  }
+
+  .value {
+    grid-column: 2;
+    min-width: 0;
+  }
+}

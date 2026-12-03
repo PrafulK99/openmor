@@ -24,6 +24,13 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, PUBLIC_INCLUDE_TEST_MERCHANTS: "yes" })).toThrow(/PUBLIC_INCLUDE_TEST_MERCHANTS/);
   });
 
+  it("leaves MERCHANT_VIEW_TOKEN off when unset or empty, and rejects a short one", () => {
+    expect(parseEnv(valid).MERCHANT_VIEW_TOKEN).toBeUndefined();
+    expect(parseEnv({ ...valid, MERCHANT_VIEW_TOKEN: "" }).MERCHANT_VIEW_TOKEN).toBeUndefined();
+    expect(parseEnv({ ...valid, MERCHANT_VIEW_TOKEN: "k".repeat(32) }).MERCHANT_VIEW_TOKEN).toBe("k".repeat(32));
+    expect(() => parseEnv({ ...valid, MERCHANT_VIEW_TOKEN: "short" })).toThrow(/MERCHANT_VIEW_TOKEN/);
+  });
+
   it("rejects an unknown Dodo environment", () => {
     expect(() => parseEnv({ ...valid, DODO_ENVIRONMENT: "prod" })).toThrow(/DODO_ENVIRONMENT/);
   });

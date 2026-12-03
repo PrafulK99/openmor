@@ -12,6 +12,12 @@ const envSchema = z.object({
   APP_URL: z.url(),
   // Show merchants that are in test mode on every public surface. Off unless exactly "true".
   PUBLIC_INCLUDE_TEST_MERCHANTS: z.enum(["true", "false"]).optional(),
+  // Secret for the merchant agent activity pages (/merchant/{id}/agents). Unset turns them off.
+  MERCHANT_VIEW_TOKEN: z
+    .string()
+    .min(32, { message: "MERCHANT_VIEW_TOKEN must be at least 32 characters" })
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 
 export type Env = z.infer<typeof envSchema>;

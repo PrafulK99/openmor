@@ -128,7 +128,7 @@ describe("/sitemap.xml", () => {
 describe("/robots.txt", () => {
   it("allows the public pages and llms.txt, keeps crawlers off the API and order pages, and points to the sitemap", () => {
     expect(robots()).toEqual({
-      rules: [{ userAgent: "*", allow: ["/m/", "/llms.txt"], disallow: ["/api/", "/orders/"] }],
+      rules: [{ userAgent: "*", allow: ["/m/", "/llms.txt"], disallow: ["/api/", "/orders/", "/merchant/"] }],
       sitemap: `${BASE}/sitemap.xml`,
     });
   });
