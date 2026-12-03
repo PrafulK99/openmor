@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { recordAgentEvents, type AgentRef } from "@/core/agent-events";
 import type { CoreDeps } from "@/core/deps";
 import { isTestMerchant, merchantModeSelect, visibleMerchantWhere } from "@/core/visibility";
 
@@ -11,6 +12,8 @@ export interface SearchInput {
   maxPrice?: { amount: number; currency: string };
   billingType?: "one_time" | "subscription";
   merchantSlug?: string;
+  /** The searching agent. When set, one search event is logged per merchant in the results. */
+  agent?: AgentRef;
 }
 
 export interface SearchResult {
@@ -88,7 +91,7 @@ export async function searchProducts(deps: CoreDeps, input: SearchInput): Promis
     orderBy,
     take: SEARCH_LIMIT,
   });
-  if (byName.length >= SEARCH_LIMIT || query === "") return byName.map(toResult);
+  if (byName.length >= SEARCH_LIMIT || query === "") return logged(deps, input, byName.map(toResult));
 
   const byDescription = await deps.db.product.findMany({
     where: {
@@ -99,5 +102,17 @@ export async function searchProducts(deps: CoreDeps, input: SearchInput): Promis
     take: SEARCH_LIMIT - byName.length,
   });
 
-  return [...byName, ...byDescription].map(toResult);
+  return logged(deps, input, [...byName, ...byDescription].map(toResult));
+}
+
+/** Log one search event per merchant that appears in the results, then return them. */
+async function logged(deps: CoreDeps, input: SearchInput, results: SearchResult[]): Promise<SearchResult[]> {
+  if (input.agent) {
+    const merchantIds = [...new Set(results.map((r) => r.merchantId))];
+    await recordAgentEvents(
+      deps,
+      merchantIds.map((merchantId) => ({ merchantId, type: "search", agentName: input.agent?.name ?? null })),
+    );
+  }
+  return results;
 }

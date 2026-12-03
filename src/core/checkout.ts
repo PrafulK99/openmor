@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Quote } from "@/generated/prisma/client";
+import { recordAgentEvents, type AgentRef } from "@/core/agent-events";
 import { nowFrom, type CoreDeps } from "@/core/deps";
 import { InvalidInputError, OpenMorError } from "@/core/errors";
 import { loadOrderView, type OrderView } from "@/core/orders";
@@ -15,6 +16,8 @@ export interface CreateCheckoutInput {
   quoteId: string;
   buyerEmail: string;
   agentSessionId?: string;
+  /** The agent checking out. When set, a checkout event is logged when a new order is created. */
+  agent?: AgentRef;
 }
 
 export interface CheckoutResult {
@@ -126,7 +129,15 @@ export async function createCheckout(deps: CheckoutDeps, input: CreateCheckoutIn
     if (!isUniqueViolation(err)) throw err;
     order = null; // A concurrent identical request won; read its order below.
   }
-  if (order) return { order: await loadOrderView(deps, { id: order.id }), created: true };
+  if (order) {
+    // Logged after the transaction: a logging failure can never undo the order.
+    if (input.agent) {
+      await recordAgentEvents(deps, [
+        { merchantId: quote.merchantId, type: "checkout", productId: product.id, quoteId: quote.id, orderId: order.id, agentName: input.agent.name ?? null },
+      ]);
+    }
+    return { order: await loadOrderView(deps, { id: order.id }), created: true };
+  }
 
   // Lost the claim: a concurrent identical call created the order, or the quote was taken or expired meanwhile.
   const winner = await deps.db.order.findUnique({ where: { idempotencyKey } });

@@ -83,6 +83,49 @@ describe("registerOpenMorTools", () => {
   });
 });
 
+describe("agent activity names", () => {
+  async function run(ctx: ServerContext, headers: Record<string, string>, failSession = false) {
+    const t = setup();
+    seedProduct(t.db, seedMerchant(t.db).id);
+    if (failSession) vi.spyOn(t.db.agentSession, "upsert").mockRejectedValue(new Error("db down"));
+    const { server, tools } = fakeServer();
+    registerOpenMorTools(server, { ...t.deps, appUrl: "http://localhost:3000" });
+    await inRequest(() => tools.get("search_products")!.cb({ query: "" }, ctx), headers);
+    return t;
+  }
+
+  it("logs the session's client name from clientInfo", async () => {
+    const t = await run(ctxWith({ name: "claude-code", version: "2" }), { "user-agent": "node" });
+    expect(t.db.tables.agentEvent).toEqual([expect.objectContaining({ type: "search", agentName: "claude-code" })]);
+  });
+
+  it("falls back to the User-Agent name, like the session", async () => {
+    const t = await run(ctxWith(), { "user-agent": "smoke-test/1.0" });
+    expect(t.db.tables.agentEvent[0]).toMatchObject({ agentName: "smoke-test" });
+  });
+
+  it("logs unknown when the agent gives no name at all", async () => {
+    const t = await run(ctxWith(), {});
+    expect(t.db.tables.agentEvent[0]).toMatchObject({ agentName: "unknown" });
+  });
+
+  it("keeps the call's own name when the session cannot be written", async () => {
+    const t = await run(ctxWith({ name: "cursor" }), {}, true);
+    expect(t.db.tables.agentEvent[0]).toMatchObject({ agentName: "cursor" });
+  });
+
+  it("reuses a name the session reported earlier when a later call sends none", async () => {
+    const t = setup();
+    seedProduct(t.db, seedMerchant(t.db).id);
+    // The session for an empty fingerprint already knows its name from an earlier call.
+    t.db.insert("agentSession", { tokenHash: agentTokenHash("|||"), clientName: "remembered", lastSeenAt: new Date() });
+    const { server, tools } = fakeServer();
+    registerOpenMorTools(server, { ...t.deps, appUrl: "http://localhost:3000" });
+    await inRequest(() => tools.get("search_products")!.cb({ query: "" }, ctxWith()));
+    expect(t.db.tables.agentEvent[0]).toMatchObject({ agentName: "remembered" });
+  });
+});
+
 describe("nameFromUserAgent", () => {
   it("takes the first product token and rejects junk", () => {
     expect(nameFromUserAgent("claude-code/2.1.0 (win32)")).toBe("claude-code");

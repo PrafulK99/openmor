@@ -9,7 +9,8 @@ beforeEach(() => {
 
 describe("touchAgentSession", () => {
   it("creates a session keyed by the fingerprint hash, never the fingerprint", async () => {
-    const id = await touchAgentSession(t.deps, { fingerprint: "claude-code|1.0|ua|1.2.3.4", clientName: "claude-code" });
+    const { id, clientName } = await touchAgentSession(t.deps, { fingerprint: "claude-code|1.0|ua|1.2.3.4", clientName: "claude-code" });
+    expect(clientName).toBe("claude-code");
     const [row] = t.db.tables.agentSession;
     expect(row).toMatchObject({ id, clientName: "claude-code", tokenHash: agentTokenHash("claude-code|1.0|ua|1.2.3.4") });
     expect(row!.tokenHash).toMatch(/^[0-9a-f]{64}$/);
@@ -21,7 +22,7 @@ describe("touchAgentSession", () => {
     const first = await touchAgentSession(t.deps, { fingerprint: "fp", clientName: "claude-code" });
     t.clock.advance(60_000);
     const second = await touchAgentSession(t.deps, { fingerprint: "fp", clientName: null });
-    expect(second).toBe(first);
+    expect(second).toEqual({ id: first.id, clientName: "claude-code" });
     expect(t.db.tables.agentSession).toHaveLength(1);
     expect(t.db.tables.agentSession[0]).toMatchObject({ clientName: "claude-code", lastSeenAt: t.clock.now() });
   });
@@ -29,7 +30,7 @@ describe("touchAgentSession", () => {
   it("separates different fingerprints", async () => {
     const a = await touchAgentSession(t.deps, { fingerprint: "a" });
     const b = await touchAgentSession(t.deps, { fingerprint: "b" });
-    expect(a).not.toBe(b);
+    expect(a.id).not.toBe(b.id);
   });
 
   it("caps a long self-reported client name", async () => {

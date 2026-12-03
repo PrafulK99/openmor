@@ -71,7 +71,7 @@ export const getQuoteTool = defineTool({
   outputSchema,
   // Creates a quote record and calls the payment provider.
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-  run: async (input, { deps, agentSessionId }) => {
+  run: async (input, { deps, agentSessionId, agentName }) => {
     const merchantId = input.merchant_id.trim();
     const productId = input.product_id.trim();
     if (!merchantId) invalid("merchant_id is required; use the merchant_id from search_products.");
@@ -95,6 +95,7 @@ export const getQuoteTool = defineTool({
       quantity,
       buyer: { country, ...(state ? { state } : {}), ...(zip ? { zip } : {}) },
       ...(agentSessionId ? { agentSessionId } : {}),
+      agent: { name: agentName ?? null },
     });
 
     const m = (n: number) => money(n, q.currency);

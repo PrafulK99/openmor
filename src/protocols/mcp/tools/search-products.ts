@@ -59,7 +59,7 @@ export const searchProductsTool = defineTool({
   inputSchema,
   outputSchema,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  run: async (input, { deps }) => {
+  run: async (input, { deps, agentName }) => {
     const query = input.query.trim();
     if (query.length > MAX_QUERY) invalid(`query must be at most ${MAX_QUERY} characters.`);
     if (input.max_price) {
@@ -77,6 +77,7 @@ export const searchProductsTool = defineTool({
         : {}),
       ...(input.billing_type ? { billingType: input.billing_type } : {}),
       ...(input.merchant ? { merchantSlug: input.merchant } : {}),
+      agent: { name: agentName ?? null },
     });
 
     const products = results.map((r) => ({

@@ -66,7 +66,7 @@ export const getOrderTool = defineTool({
   inputSchema,
   outputSchema,
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
-  run: async (input, { deps }) => {
+  run: async (input, { deps, agentName }) => {
     const orderId = input.order_id.trim();
     if (!orderId) invalid("order_id is required; use the order_id from checkout.");
     const order = await getOrder(deps, orderId);
@@ -83,7 +83,7 @@ export const getOrderTool = defineTool({
     }
 
     // Secrets (licence keys, portal link) are fetched live, only for the buyer, and never stored.
-    const f = paid && emailMatches ? await getOrderFulfillment(deps, order.id) : null;
+    const f = paid && emailMatches ? await getOrderFulfillment(deps, order.id, { name: agentName ?? null }) : null;
     const fulfillment = f
       ? {
           license_keys: f.licenseKeys.map((k) => ({

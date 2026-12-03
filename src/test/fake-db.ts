@@ -2,13 +2,14 @@
 // It interprets where clauses, so tests check real filtering, not just call arguments.
 // Supported: equality, contains (+ mode insensitive), lt/lte/gt/gte, in/notIn, AND/OR/NOT,
 // to-one relation filters with `is`, select/include of relations, orderBy, take,
-// and $transaction(fn) with rollback on error.
+// createMany (+ skipDuplicates), groupBy (by + _count._all + _max), and $transaction(fn) with
+// rollback on error.
 import type { PrismaClient } from "@/generated/prisma/client";
 
 type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
 
-type ModelName = "merchant" | "product" | "quote" | "agentSession" | "order" | "webhookEvent";
+type ModelName = "merchant" | "product" | "quote" | "agentSession" | "order" | "webhookEvent" | "agentEvent";
 
 // To-one relations: field name -> [model, foreign key].
 const RELATIONS: Record<ModelName, Record<string, [ModelName, string]>> = {
@@ -16,8 +17,9 @@ const RELATIONS: Record<ModelName, Record<string, [ModelName, string]>> = {
   product: { merchant: ["merchant", "merchantId"] },
   quote: { merchant: ["merchant", "merchantId"], product: ["product", "productId"] },
   agentSession: {},
-  order: { merchant: ["merchant", "merchantId"], quote: ["quote", "quoteId"] },
+  order: { merchant: ["merchant", "merchantId"], quote: ["quote", "quoteId"], agentSession: ["agentSession", "agentSessionId"] },
   webhookEvent: { merchant: ["merchant", "merchantId"], order: ["order", "orderId"] },
+  agentEvent: { merchant: ["merchant", "merchantId"] },
 };
 
 const DEFAULTS: Record<ModelName, Row> = {
@@ -44,6 +46,7 @@ const DEFAULTS: Record<ModelName, Row> = {
     paidAt: null,
   },
   webhookEvent: { orderId: null, processedAt: null },
+  agentEvent: { productId: null, quoteId: null, orderId: null },
 };
 
 const UNIQUE: Record<ModelName, string[][]> = {
@@ -53,6 +56,7 @@ const UNIQUE: Record<ModelName, string[][]> = {
   agentSession: [["tokenHash"]],
   order: [["idempotencyKey"], ["providerCheckoutSessionId"], ["providerPaymentId"]],
   webhookEvent: [["merchantId", "webhookId"]],
+  agentEvent: [["orderId", "type"]],
 };
 
 function uniqueViolation(): Error {
@@ -60,7 +64,7 @@ function uniqueViolation(): Error {
 }
 
 export class FakeDb {
-  readonly tables: Record<ModelName, Row[]> = { merchant: [], product: [], quote: [], agentSession: [], order: [], webhookEvent: [] };
+  readonly tables: Record<ModelName, Row[]> = { merchant: [], product: [], quote: [], agentSession: [], order: [], webhookEvent: [], agentEvent: [] };
   #seq = 0;
   #clock: () => Date;
 
@@ -74,6 +78,7 @@ export class FakeDb {
   readonly agentSession = this.#model("agentSession");
   readonly order = this.#model("order");
   readonly webhookEvent = this.#model("webhookEvent");
+  readonly agentEvent = this.#model("agentEvent");
 
   /** Interactive transaction: runs fn against this fake and restores every table if it throws. */
   async $transaction<T>(fn: (tx: this) => Promise<T>): Promise<T> {
@@ -121,6 +126,35 @@ export class FakeDb {
       },
       create: async (args: { data: Row; select?: Row; include?: Row }) =>
         this.#shape(name, this.#create(name, args.data), args),
+      createMany: async (args: { data: Row[]; skipDuplicates?: boolean }) => {
+        let count = 0;
+        for (const data of args.data) {
+          try {
+            this.#create(name, data);
+            count++;
+          } catch (err) {
+            if (!args.skipDuplicates || (err as { code?: string }).code !== "P2002") throw err;
+          }
+        }
+        return { count };
+      },
+      groupBy: async (args: { by: string[]; where?: Where; _count?: { _all?: boolean }; _max?: Record<string, boolean> }) => {
+        const groups = new Map<string, Row[]>();
+        for (const r of this.#rows(name, args.where)) {
+          const key = JSON.stringify(args.by.map((f) => r[f]));
+          groups.set(key, [...(groups.get(key) ?? []), r]);
+        }
+        return [...groups.values()].map((rows) => {
+          const out: Row = Object.fromEntries(args.by.map((f) => [f, rows[0]![f]]));
+          if (args._count) out._count = { _all: rows.length };
+          if (args._max) {
+            out._max = Object.fromEntries(
+              Object.keys(args._max).map((f) => [f, rows.map((r) => r[f]).reduce((a, b) => ((b as never) > (a as never) ? b : a))]),
+            );
+          }
+          return out;
+        });
+      },
       update: async (args: { where: Where; data: Row; select?: Row; include?: Row }) => {
         const row = this.#rows(name, this.#expandUnique(args.where))[0];
         if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });

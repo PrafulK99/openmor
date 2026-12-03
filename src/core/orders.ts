@@ -1,4 +1,5 @@
 import type { Order, OrderStatus } from "@/generated/prisma/client";
+import { recordOrderEvent } from "@/core/agent-events";
 import { nowFrom, type CoreDeps } from "@/core/deps";
 import type { Payment } from "@/core/types";
 import { isTestMerchant, merchantModeSelect, type MerchantModeFields } from "@/core/visibility";
@@ -144,5 +145,7 @@ export async function applyPaymentEvent(
     where: { id: order.id, status: { in: statusesBefore(target) } },
     data,
   });
+  // Attributed to the agent that checked the order out. Logged once per order.
+  if (count === 1 && target === "paid") await recordOrderEvent(deps, order.id, "paid");
   return { orderId: order.id, changed: count === 1 };
 }

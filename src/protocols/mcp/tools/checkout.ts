@@ -36,11 +36,12 @@ export const checkoutTool = defineTool({
   outputSchema,
   // Creates an order and a provider checkout session, but repeats are idempotent.
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  run: async (input, { deps, agentSessionId }) => {
+  run: async (input, { deps, agentSessionId, agentName }) => {
     const { order, created } = await createCheckout(deps, {
       quoteId: input.quote_id,
       buyerEmail: input.buyer_email,
       ...(agentSessionId ? { agentSessionId } : {}),
+      agent: { name: agentName ?? null },
     });
     const productName = markTest(order.productName, order.isTest);
     const due = money(order.quoted.total, order.quoted.currency);

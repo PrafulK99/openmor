@@ -53,15 +53,16 @@ export function nameFromUserAgent(userAgent: string | undefined): string | undef
   return token && /^[\w.@-]{1,64}$/.test(token) ? token : undefined;
 }
 
-async function agentSessionFor(deps: CoreDeps, client: ClientInfo): Promise<string | undefined> {
+async function agentFor(deps: CoreDeps, client: ClientInfo): Promise<{ agentSessionId?: string; agentName?: string }> {
   const req = currentRequestInfo();
   const fingerprint = [client.name, client.version, req.userAgent, req.ip].map((v) => v ?? "").join("|");
   const clientName = client.name ?? nameFromUserAgent(req.userAgent) ?? null;
   try {
-    return await touchAgentSession(deps, { fingerprint, clientName });
+    const session = await touchAgentSession(deps, { fingerprint, clientName });
+    return { agentSessionId: session.id, ...(session.clientName ? { agentName: session.clientName } : {}) };
   } catch {
-    // Attribution must never block shopping: carry on without a session.
-    return undefined;
+    // Attribution must never block shopping: carry on without a session, keeping this call's name.
+    return clientName ? { agentName: clientName } : {};
   }
 }
 
@@ -77,8 +78,8 @@ export function registerOpenMorTools(server: McpServer, deps: CheckoutDeps): voi
         annotations: tool.annotations,
       },
       async (input, ctx) => {
-        const agentSessionId = await agentSessionFor(deps, clientInfoOf(server, ctx));
-        return tool.handler(input, { deps, ...(agentSessionId ? { agentSessionId } : {}) });
+        const agent = await agentFor(deps, clientInfoOf(server, ctx));
+        return tool.handler(input, { deps, ...agent });
       },
     );
   }

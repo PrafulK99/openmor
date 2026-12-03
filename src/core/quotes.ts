@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Quote } from "@/generated/prisma/client";
+import { recordAgentEvents, type AgentRef } from "@/core/agent-events";
 import { nowFrom, type CoreDeps } from "@/core/deps";
 import { InvalidInputError } from "@/core/errors";
 import { loadSellable } from "@/core/products";
@@ -24,6 +25,8 @@ export interface CreateQuoteInput {
   buyer: BuyerLocation;
   /** The AgentSession that asked for this quote, if known. */
   agentSessionId?: string;
+  /** The agent asking. When set, a quote event is logged for the merchant. */
+  agent?: AgentRef;
 }
 
 export interface QuoteView {
@@ -143,6 +146,11 @@ export async function createQuote(deps: CoreDeps, input: CreateQuoteInput): Prom
       createdAt: now,
     },
   });
+  if (input.agent) {
+    await recordAgentEvents(deps, [
+      { merchantId: merchant.id, type: "quote", productId: product.id, quoteId: quote.id, agentName: input.agent.name ?? null },
+    ]);
+  }
   return toView(quote);
 }
 

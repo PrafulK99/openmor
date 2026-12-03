@@ -10,6 +10,8 @@ export interface ToolEnv {
   deps: CheckoutDeps;
   /** The caller's AgentSession, when one could be created. */
   agentSessionId?: string;
+  /** The caller's self-reported name (AgentSession.clientName, else the User-Agent name). Data, not trusted. */
+  agentName?: string;
 }
 
 export interface ToolDefinition<Input extends z.ZodObject = z.ZodObject> {
