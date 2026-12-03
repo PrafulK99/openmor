@@ -76,6 +76,7 @@ model Merchant {
   orders        Order[]
   buyerLinks    BuyerLink[]
   webhookEvents WebhookEvent[]
+  agentEvents   AgentEvent[]
 }
 
 // Cache of the merchant's provider catalog, refreshed by sync. The provider is
@@ -281,4 +282,33 @@ model WebhookEvent {
 
   @@unique([merchantId, webhookId])
   @@index([orderId])
+}
+
+enum AgentEventType {
+  search
+  quote
+  checkout
+  paid
+  fulfilled
+}
+
+// What AI agents did with a merchant's products, for the merchant's agent activity page.
+// An append-only log: product, quote and order ids are plain references (no foreign keys),
+// so the log never blocks a delete. Holds no buyer data (no emails, no amounts).
+model AgentEvent {
+  id         String         @id @default(cuid())
+  merchantId String
+  type       AgentEventType
+  productId  String?
+  quoteId    String?
+  orderId    String?
+  // Self-reported MCP client name (AgentSession.clientName), or "unknown". Data, not trusted.
+  agentName  String         @db.VarChar(200)
+  createdAt  DateTime       @default(now())
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId, createdAt])
+  // paid and fulfilled happen once per order. NULL order ids never collide, so other events are unaffected.
+  @@unique([orderId, type])
 }
